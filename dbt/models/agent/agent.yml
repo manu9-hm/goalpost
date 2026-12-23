@@ -1,0 +1,68 @@
+version: 2
+# These descriptions are stored as comments in the database. The agent reads them from there,
+# so what the agent is told and what is documented cannot drift apart.
+models:
+  - name: accounts
+    description: One row per account that exists on the as_of date. Every account has one owner.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: months_open
+        description: Whole months between opening and the as_of date.
+      - name: statement_frequency
+        data_tests: [{accepted_values: {arguments: {values: [monthly, weekly, after each transaction]}}}]
+      - name: owner_age
+        description: Age in whole years on the as_of date.
+      - name: has_second_user
+        description: Someone else is authorised to use the account. Only the owner can get a card.
+  - name: transactions
+    description: >
+      Every booking before the as_of date. transaction_id does not follow time, so never use it to
+      find the latest row. Amounts are always positive; use direction to tell money in from money out.
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests: [{relationships: {arguments: {to: ref('accounts'), field: account_id}}}]
+      - name: direction
+        description: "'in' or 'out'."
+        data_tests: [not_null, {accepted_values: {arguments: {values: [in, out]}}}]
+      - name: method
+        description: "'cash deposit', 'cash withdrawal', 'card withdrawal', 'transfer in', 'transfer out' or 'interest'."
+        data_tests: [not_null]
+      - name: purpose
+        description: "'interest earned', 'statement fee', 'household', 'pension', 'insurance', 'loan payment', 'penalty interest', or null when the bank recorded none."
+        data_tests: [{accepted_values: {arguments: {values: [interest earned, statement fee, household, pension, insurance, loan payment, penalty interest]}}}]
+      - name: amount
+        description: Czech crowns, never negative.
+  - name: daily_balances
+    description: >
+      Closing balance for each day on which an account had a booking. For the balance on some date,
+      take the row with the latest day up to that date.
+    columns:
+      - name: closing_balance
+        description: Czech crowns. Below zero means overdrawn.
+  - name: cards
+    description: Credit cards issued before the as_of date. An account has at most one.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: card_type
+        description: "'junior', 'classic' or 'gold'."
+  - name: loans
+    description: Loans granted before the as_of date. Whether they were repaid is not known yet.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: amount
+        description: Amount lent, in Czech crowns.
+  - name: eligibility
+    description: One row per account with each of the bank's contact rules. Only accounts with eligible = true may be contacted.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: clean_record
+        description: No overdrawn day and no penalty interest during the period set in goal.yml.
+      - name: eligible
+        description: True when every rule holds.
+        data_tests: [not_null]

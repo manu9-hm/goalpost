@@ -1,0 +1,12 @@
+goalpost:
+  target: default
+  outputs:
+    default:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DB_PORT', '5432') | int }}"
+      user: "{{ env_var('DB_USER', 'goalpost') }}"
+      password: "{{ env_var('DB_PASSWORD', 'goalpost') }}"
+      dbname: "{{ env_var('DB_NAME', 'goalpost') }}"
+      schema: public
+      threads: 2

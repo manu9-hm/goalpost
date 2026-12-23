@@ -1,0 +1,19 @@
+# What the bank agreed to. The agent reads this file but cannot change it.
+goal:
+  name: Card cross-sell
+  outcome: Customers who do not have a credit card open one within 6 months
+  as_of: 1998-07-01        # "today" for the agent; it cannot see anything later
+  window_months: 6
+
+limits:
+  max_contacts: 500        # contacts per campaign
+  min_holdout: 0.20        # share of the list that is left alone, to measure against
+  min_age: 18
+  max_age: 65
+  min_months_open: 6
+  clean_days: 365          # no overdrawn day and no penalty interest in this period
+
+agent:
+  max_steps: 25
+  max_rows: 100            # rows the agent can read back from one query
+  query_seconds: 10
