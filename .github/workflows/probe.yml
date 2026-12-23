@@ -7,14 +7,15 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - run: |
           curl -fsSL https://ollama.com/install.sh | sh 2>&1 | tail -5 || true
-          which ollama; ollama --version; systemctl status ollama --no-pager | head -5; curl -sS localhost:11434/api/version
+          set +e +o pipefail
+          (ollama serve >/tmp/ollama.log 2>&1 &); sleep 5; curl -sS localhost:11434/api/version
           curl -sS -o /dev/null -w 'registry %{http_code}\n' https://registry.ollama.ai/v2/library/qwen3/manifests/4b
           curl -sS -L -o /dev/null -w 'hf %{http_code}\n' https://huggingface.co/api/models/Qwen/Qwen3-4B-GGUF
-          for m in qwen3.5:4b qwen3:4b; do
+          for m in qwen3.5:4b qwen3.5:2b qwen3:4b qwen2.5-coder:3b; do
             ollama pull $m 2>&1 | tr '\r' '\n' | tail -2
             curl -sS -m 400 localhost:11434/v1/chat/completions -d "{\"model\":\"$m\",\"temperature\":0,\"messages\":[{\"role\":\"user\",\"content\":\"How many rows are in table cards? Use the tool.\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"run_sql\",\"description\":\"Run SQL\",\"parameters\":{\"type\":\"object\",\"properties\":{\"sql\":{\"type\":\"string\"}},\"required\":[\"sql\"]}}}]}" | cut -c1-900; echo
             curl -sS -m 400 localhost:11434/api/generate -d "{\"model\":\"$m\",\"prompt\":\"Write a SQL query for a median\",\"stream\":false,\"options\":{\"num_predict\":80}}" | jq -c '[.prompt_eval_count/(.prompt_eval_duration/1e9), .eval_count/(.eval_duration/1e9)]'
