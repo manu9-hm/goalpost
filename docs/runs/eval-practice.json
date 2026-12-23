@@ -1,0 +1,340 @@
+{
+ "model": "openai/gpt-oss-120b",
+ "test": "practice",
+ "right": 9,
+ "scores": [
+  {
+   "ask": "How many customers may we contact today?",
+   "verdict": "right",
+   "sql": "SELECT COUNT(*) AS contactable_customers FROM eligibility WHERE eligible = true",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS contactable_customers FROM eligibility WHERE eligible = true"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS contactable_customers FROM eligibility WHERE eligible = true"
+    }
+   ],
+   "seconds": 1
+  },
+  {
+   "ask": "How many accounts already have a credit card?",
+   "verdict": "right",
+   "sql": "SELECT COUNT(*) AS count FROM cards;",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS count FROM cards;"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS count FROM cards;"
+    }
+   ],
+   "seconds": 1
+  },
+  {
+   "ask": "What share of all accounts has a credit card? Give a percentage with one decimal.",
+   "verdict": "wrong",
+   "sql": null,
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT round(100.0 * COUNT(c.account_id)::numeric / COUNT(a.account_id), 1) AS percent_with_card FROM accounts a LEFT JOIN cards c ON a.account_id = c.account_id;"
+    }
+   ],
+   "seconds": 1
+  },
+  {
+   "ask": "What is the total of all current account balances, in whole crowns?",
+   "verdict": "right",
+   "sql": "SELECT round(SUM(db.closing_balance))::bigint AS total_balance\nFROM (\n  SELECT DISTINCT ON (account_id) account_id, closing_balance\n  FROM daily_balances\n  WHERE day <= DATE '1998-07-01'\n  ORDER BY account_id, day DESC\n) db;",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT round(SUM(db.closing_balance))::bigint AS total_balance\nFROM (\n  SELECT DISTINCT ON (account_id) account_id, closing_balance\n  FROM daily_balances\n  WHERE day <= DATE '1998-07-01'\n  ORDER BY account_id, day DESC\n) db;"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT round(SUM(db.closing_balance))::bigint AS total_balance\nFROM (\n  SELECT DISTINCT ON (account_id) account_id, closing_balance\n  FROM daily_balances\n  WHERE day <= DATE '1998-07-01'\n  ORDER BY account_id, day DESC\n) db;"
+    }
+   ],
+   "seconds": 5
+  },
+  {
+   "ask": "How many accounts are overdrawn right now?",
+   "verdict": "wrong",
+   "sql": null,
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS overdrawn_accounts FROM (\n  SELECT DISTINCT ON (account_id) account_id, closing_balance\n  FROM daily_balances\n  WHERE day <= DATE '1998-07-01'\n  ORDER BY account_id, day DESC\n) sub\nWHERE closing_balance < 0;"
+    }
+   ],
+   "seconds": 21
+  },
+  {
+   "ask": "How many accounts were overdrawn on at least one day in the first half of 1998?",
+   "verdict": "wrong",
+   "sql": null,
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(DISTINCT account_id) AS count_overdrawn FROM daily_balances WHERE day >= DATE '1998-01-01' AND day <= DATE '1998-06-30' AND closing_balance < 0"
+    }
+   ],
+   "seconds": 9
+  },
+  {
+   "ask": "How much more money came in than went out across all accounts in June 1998, in whole crowns?",
+   "verdict": "wrong",
+   "sql": null,
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT round(SUM(CASE WHEN direction='in' THEN amount ELSE -amount END)) AS net_in_crowns FROM transactions WHERE booked_on >= DATE '1998-06-01' AND booked_on <= DATE '1998-06-30';"
+    }
+   ],
+   "seconds": 16
+  },
+  {
+   "ask": "How many cards of each type have been issued? Return type and count.",
+   "verdict": "right",
+   "sql": "SELECT card_type, COUNT(*) AS count FROM cards GROUP BY card_type ORDER BY card_type;",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT card_type, COUNT(*) AS count FROM cards GROUP BY card_type ORDER BY card_type;"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT card_type, COUNT(*) AS count FROM cards GROUP BY card_type ORDER BY card_type;"
+    }
+   ],
+   "seconds": 15
+  },
+  {
+   "ask": "Which region has the most accounts, and how many? Return region and count.",
+   "verdict": "right",
+   "sql": "SELECT region, COUNT(*) AS count FROM accounts GROUP BY region ORDER BY count DESC LIMIT 1",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT region, COUNT(*) AS count FROM accounts GROUP BY region ORDER BY count DESC LIMIT 1"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT region, COUNT(*) AS count FROM accounts GROUP BY region ORDER BY count DESC LIMIT 1"
+    }
+   ],
+   "seconds": 15
+  },
+  {
+   "ask": "How many customers with a loan do not have a card?",
+   "verdict": "wrong",
+   "sql": null,
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(DISTINCT l.account_id) AS count FROM loans l JOIN accounts a ON l.account_id = a.account_id LEFT JOIN cards c ON l.account_id = c.account_id WHERE c.account_id IS NULL;"
+    }
+   ],
+   "seconds": 28
+  },
+  {
+   "ask": "What is the average amount of loans granted in 1997, in whole crowns?",
+   "verdict": "right",
+   "sql": "SELECT round(avg(amount)) AS average_loan_amount FROM loans WHERE granted_on >= DATE '1997-01-01' AND granted_on <= DATE '1997-12-31';",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT round(avg(amount)) AS average_loan_amount FROM loans WHERE granted_on >= DATE '1997-01-01' AND granted_on <= DATE '1997-12-31';"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT round(avg(amount)) AS average_loan_amount FROM loans WHERE granted_on >= DATE '1997-01-01' AND granted_on <= DATE '1997-12-31';"
+    }
+   ],
+   "seconds": 8
+  },
+  {
+   "ask": "How many accounts paid penalty interest in the last 12 months?",
+   "verdict": "wrong",
+   "sql": null,
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(DISTINCT account_id) AS account_count FROM transactions WHERE purpose='penalty interest' AND booked_on >= DATE '1997-07-01' AND booked_on < DATE '1998-07-01';"
+    }
+   ],
+   "seconds": 15
+  },
+  {
+   "ask": "How many new cards were issued in each quarter of 1997? Return quarter number and count.",
+   "verdict": "wrong",
+   "sql": null,
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT EXTRACT(QUARTER FROM issued_on)::int AS quarter, COUNT(*) AS count\nFROM cards\nWHERE issued_on >= DATE '1997-01-01' AND issued_on < DATE '1998-01-01'\nGROUP BY quarter\nORDER BY quarter;"
+    }
+   ],
+   "seconds": 15
+  },
+  {
+   "ask": "How many customers may not be contacted only because of their record (every other rule is met)?",
+   "verdict": "right",
+   "sql": "SELECT COUNT(*) AS count FROM eligibility WHERE has_no_card AND age_ok AND open_long_enough AND NOT clean_record;",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS count FROM eligibility WHERE has_no_card AND age_ok AND open_long_enough AND NOT clean_record;"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS count FROM eligibility WHERE has_no_card AND age_ok AND open_long_enough AND NOT clean_record;"
+    }
+   ],
+   "seconds": 15
+  },
+  {
+   "ask": "What is the median age of card holders?",
+   "verdict": "right",
+   "sql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY a.owner_age) AS median_age FROM cards c JOIN accounts a ON c.account_id = a.account_id;",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY a.owner_age) AS median_age FROM cards c JOIN accounts a ON c.account_id = a.account_id;"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY a.owner_age) AS median_age FROM cards c JOIN accounts a ON c.account_id = a.account_id;"
+    }
+   ],
+   "seconds": 15
+  },
+  {
+   "ask": "How many accounts have never had a cash withdrawal?",
+   "verdict": "right",
+   "sql": "SELECT COUNT(*) AS count FROM accounts a WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id = a.account_id AND t.method = 'cash withdrawal');",
+   "problem": null,
+   "calls": [
+    {
+     "tool": "describe_data",
+     "outcome": "ok"
+    },
+    {
+     "tool": "run_sql",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS count FROM accounts a WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id = a.account_id AND t.method = 'cash withdrawal');"
+    },
+    {
+     "tool": "answer",
+     "outcome": "ok",
+     "sql": "SELECT COUNT(*) AS count FROM accounts a WHERE NOT EXISTS (SELECT 1 FROM transactions t WHERE t.account_id = a.account_id AND t.method = 'cash withdrawal');"
+    }
+   ],
+   "seconds": 27
+  }
+ ]
+}
