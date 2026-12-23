@@ -127,6 +127,14 @@ def test_exam_answers_are_not_empty_and_not_in_practice(toolbox):
         assert evals.result_of(toolbox, question["gold"]), question["ask"]
 
 
+def test_model_that_answers_in_words_is_reminded(toolbox):
+    seen = []
+    replies = [{"content": "There are 5."}, use("answer", sql="select 5 as n")]
+    assert agent.ask(toolbox, scripted(replies, seen), "How many?")["rows"] == [[5]]
+    assert seen[1]["messages"][-1]["content"] == agent.REMINDER
+    assert agent.ask(toolbox, scripted([{"content": "Five."}] * 2), "How many?") is None
+
+
 def test_asking_ends_with_the_answer_and_is_logged(toolbox):
     heard = []
     toolbox.listen = heard.append

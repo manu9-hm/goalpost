@@ -14,10 +14,11 @@ env:
   LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.groq.com/openai/v1' }}
   LLM_MODEL: ${{ vars.LLM_MODEL || 'openai/gpt-oss-120b' }}
   LLM_REASONING: ${{ vars.LLM_REASONING || 'medium' }}
+  LLM_LONGEST_WAIT: "1000"  # when the daily quota is used up, wait for it to refill
 jobs:
   model:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     services:
       postgres:
         image: postgres:16-alpine
