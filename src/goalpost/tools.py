@@ -64,6 +64,7 @@ class Toolbox:
             "limits": {
                 "max_contacts": g.max_contacts,
                 "min_holdout": g.min_holdout,
+                "note": "the holdout is part of the list but does not count as contacts",
                 "who": "only accounts where agent.eligibility.eligible is true",
             },
         }

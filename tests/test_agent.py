@@ -67,10 +67,30 @@ def test_agent_stops_when_steps_run_out(toolbox):
 
 def test_busy_service_is_tried_again_and_a_bad_request_is_not():
     assert scripted([429, 503, {"content": "hi"}]).reply([], [])["content"] == "hi"
-    with pytest.raises(ModelError, match="after 4 attempts"):
-        scripted([500] * 4).reply([], [])
+    with pytest.raises(ModelError, match="after 6 attempts"):
+        scripted([500] * 6).reply([], [])
     with pytest.raises(ModelError, match="HTTP 401"):
         scripted([401]).reply([], [])
+
+
+def test_waits_as_long_as_the_service_asks_but_not_all_day(monkeypatch):
+    waited = []
+    monkeypatch.setattr(agent.time, "sleep", waited.append)
+    limits = iter(["7", "3600"])
+    busy = httpx.MockTransport(
+        lambda _: httpx.Response(429, headers={"retry-after": next(limits)}, text="slow down")
+    )
+    with pytest.raises(ModelError, match="60 minutes"):
+        Model("http://model.test/v1", "busy", client=httpx.Client(transport=busy)).reply([], [])
+    assert 7 in waited
+
+
+def test_a_repeated_call_is_not_run_again(toolbox):
+    heard, seen = [], []
+    toolbox.listen = heard.append
+    again = use("run_sql", sql="select 1")
+    agent.run_model(toolbox, scripted([again, again, {"content": "ok"}], seen))
+    assert len(heard) == 1 and "already did this" in seen[2]["messages"][-1]["content"]
 
 
 def test_broken_arguments_are_reported_back(toolbox):
@@ -113,7 +133,10 @@ def test_asking_ends_with_the_answer_and_is_logged(toolbox):
     bad = use("answer", sql="select * from marts.fct_card")
     answer = agent.ask(toolbox, scripted([bad, use("answer", sql="select 1 as one")]), "One?")
     assert (answer["columns"], answer["rows"]) == (["one"], [[1]])
-    assert [(e["tool"], e["outcome"]) for e in heard] == [("answer", "refused"), ("answer", "ok")]
+    assert [(e["tool"], e["outcome"]) for e in heard][1:] == [
+        ("answer", "refused"),
+        ("answer", "ok"),
+    ]
 
 
 def test_mcp_offers_the_tools_but_not_approval(toolbox):
