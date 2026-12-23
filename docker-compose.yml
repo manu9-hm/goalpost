@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: goalpost, POSTGRES_PASSWORD: goalpost, POSTGRES_DB: goalpost}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U goalpost
+      interval: 2s
+      retries: 30
+  app:
+    build: .
+    environment: {DB_HOST: db, LLM_BASE_URL: , LLM_MODEL: , LLM_API_KEY: }
+    volumes: [data:/app/data, out:/app/out]
+    depends_on: {db: {condition: service_healthy}}
+    profiles: [cli]
+volumes: {db: , data: , out: }
