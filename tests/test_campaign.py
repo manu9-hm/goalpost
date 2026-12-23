@@ -69,6 +69,29 @@ def test_numbers_must_be_in_the_evidence():
     assert unsupported("Of 3,103 customers, 16% may open one.", known) == ["3,103", "16%"]
 
 
+def test_unusual_spaces_do_not_hide_or_break_a_number():
+    assert unsupported("Keep 20\u202f% aside, a 12\u2011month view.", [0.2, 12.0]) == []
+    assert unsupported("Keep 30\u202f% aside.", [0.2]) == ["30 %"]
+
+
+@pytest.mark.parametrize(
+    ("sql", "message"),
+    [
+        ("select 7431007 as profit", "typed-in values"),
+        ("select 7431007 as profit from cards limit 1", "not found in the evidence"),
+    ],
+)
+def test_agent_cannot_make_its_own_evidence(toolbox, sql, message):
+    made_up = toolbox.call("run_sql", {"sql": sql})["id"]
+    reply = propose(toolbox, reason="Profit will be 7,431,007.", evidence=[made_up])
+    assert message in reply["error"]
+
+
+def test_contact_and_holdout_counts_may_be_mentioned(toolbox):
+    reason = "We contact 80 people and leave 20 alone, which is 20%."
+    assert propose(toolbox, reason=reason)["status"] == "waiting"
+
+
 def test_same_proposal_twice_is_one_campaign(toolbox):
     assert propose(toolbox)["campaign"] == propose(toolbox)["campaign"]
 

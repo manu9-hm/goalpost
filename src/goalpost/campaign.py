@@ -4,12 +4,13 @@ import csv
 import hashlib
 import math
 import re
+import unicodedata
 from pathlib import Path
 
 from .config import OUT, Goal, connect
-from .guard import Refused
+from .guard import Refused, literals, reads_a_table
 
-NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?%?")
+NUMBER = re.compile(r"(?<![\w.])\d+(?:,\d+)*(?:\.\d+)?(?: ?%)?")
 
 
 def numbers_in(value) -> list[float]:
@@ -30,8 +31,9 @@ def numbers_in(value) -> list[float]:
 def unsupported(reason: str, known: list[float]) -> list[str]:
     """Numbers in the text that do not appear in the evidence, allowing for rounding."""
     missing = []
-    for text in NUMBER.findall(reason):
-        digits = text.rstrip("%").replace(",", "")
+    # Models like narrow spaces and unusual hyphens. Read them as the ordinary ones.
+    for text in NUMBER.findall(unicodedata.normalize("NFKC", reason)):
+        digits = text.rstrip("% ").replace(",", "")
         value = float(digits)
         slack = 0.5 * 10 ** -len(digits.partition(".")[2]) + 1e-9
         scales = (1, 100) if text.endswith("%") else (1,)
@@ -74,16 +76,23 @@ def check(goal: Goal, conn, accounts: list[int], holdout: float) -> None:
 
 def check_reason(conn, run_id: str, reason: str, evidence: list[int], known: list[float]) -> None:
     rows = conn.execute(
-        """select result from ops.audit
+        """select result, arguments ->> 'sql' from ops.audit
         where run_id = %s and id = any(%s) and outcome = 'ok' and tool = 'run_sql'""",
         [run_id, evidence],
     ).fetchall()
     if not evidence or len(rows) != len(set(evidence)):
         raise Refused("evidence must list query ids from this run")
-    for (result,) in rows:
-        known = known + numbers_in(result["rows"])
+    for result, query in rows:
+        if not reads_a_table(query):
+            raise Refused("evidence must come from the bank's tables, not from typed-in values")
+        # `select 125 from cards` proves nothing, so a number typed into the query does not count.
+        typed = literals(query)
+        known = known + [n for n in numbers_in(result["rows"]) if n not in typed]
     if missing := unsupported(reason, known):
-        raise Refused(f"not found in the evidence: {', '.join(missing)}")
+        raise Refused(
+            f"not found in the evidence: {', '.join(missing)}. "
+            "Use numbers from query results only, and leave query ids out of the reason"
+        )
 
 
 def store(run_id, name, reason, segment_sql, evidence, holdout, accounts) -> int:

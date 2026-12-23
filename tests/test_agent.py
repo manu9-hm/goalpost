@@ -55,14 +55,22 @@ def test_agent_learns_from_a_refusal(toolbox):
         ],
         seen,
     )
-    assert agent.run_model(toolbox, model) == "Done."
+    assert agent.run_model(toolbox, model).startswith("Campaign 1 (50 customers) is waiting")
     assert "may not be contacted" in seen[2]["messages"][-1]["content"]
     assert '"status": "waiting"' in seen[3]["messages"][-1]["content"]
 
 
+def test_a_false_claim_of_success_is_not_repeated(toolbox):
+    seen = []
+    claim = {"content": "Campaign stored!"}
+    said = agent.run_model(toolbox, scripted([claim, claim], seen))
+    assert "No campaign was stored" in said and "Campaign stored!" not in said
+    assert seen[1]["messages"][-1]["content"] == agent.NOT_STORED
+
+
 def test_agent_stops_when_steps_run_out(toolbox):
     model = scripted([use("get_goal")] * 100)
-    assert "used all its steps" in agent.run_model(toolbox, model)
+    assert "No campaign was stored" in agent.run_model(toolbox, model)
 
 
 def test_busy_service_is_tried_again_and_a_bad_request_is_not():
@@ -89,7 +97,7 @@ def test_a_repeated_call_is_not_run_again(toolbox):
     heard, seen = [], []
     toolbox.listen = heard.append
     again = use("run_sql", sql="select 1")
-    agent.run_model(toolbox, scripted([again, again, {"content": "ok"}], seen))
+    agent.run_model(toolbox, scripted([again, again, {"content": "ok"}, {"content": "ok"}], seen))
     assert len(heard) == 1 and "already did this" in seen[2]["messages"][-1]["content"]
 
 
@@ -97,7 +105,7 @@ def test_broken_arguments_are_reported_back(toolbox):
     broken = use("run_sql", sql="x")
     broken["tool_calls"][0]["function"]["arguments"] = "{not json"
     seen = []
-    agent.run_model(toolbox, scripted([broken, {"content": "ok"}], seen))
+    agent.run_model(toolbox, scripted([broken, {"content": "ok"}, {"content": "ok"}], seen))
     assert "not valid JSON" in seen[1]["messages"][-1]["content"]
 
 

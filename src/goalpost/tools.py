@@ -1,6 +1,7 @@
 """The only things an agent can do, whether it runs from the command line or over MCP."""
 
 import json
+import math
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -111,7 +112,9 @@ class Toolbox:
         accounts = [row[0] for row in rows]
         with connect() as conn:
             campaign.check(self.goal, conn, accounts, holdout)
-            known = [len(accounts), holdout, self.goal.window_months, self.goal.max_contacts]
+            held = math.ceil(len(accounts) * holdout)
+            known = [len(accounts), held, len(accounts) - held, holdout]
+            known += [self.goal.window_months, self.goal.max_contacts, self.goal.min_holdout]
             campaign.check_reason(conn, self.run_id, reason, evidence, known)
         campaign_id = campaign.store(
             self.run_id, name, reason, segment_sql, evidence, holdout, accounts
@@ -146,7 +149,7 @@ SPECS = [
         "Propose a list of customers to contact. A person decides whether it goes ahead. Every "
         "number in the reason must appear in the results of the queries listed as evidence.",
         name=TEXT,
-        reason={**TEXT, "description": "Plain language, for a business reader."},
+        reason={**TEXT, "description": "Plain language for a business reader, without query ids."},
         segment_sql={**TEXT, "description": "A SELECT that returns one column, account_id."},
         holdout={"type": "number", "description": "Share left alone, for example 0.2."},
         evidence={"type": "array", "items": {"type": "integer"}, "description": "Query ids."},

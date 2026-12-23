@@ -63,7 +63,7 @@ jobs:
           cat web.log
           echo "AUDIT $(PGPASSWORD=goalpost psql -h localhost -U goalpost goalpost -Atc "select json_agg(json_build_object('id',id,'run',run_id,'tool',tool,'args',arguments,'outcome',outcome,'result',left(result::text,1500)) order by id) from ops.audit")"
       - name: Save the pictures and scores
-        if: inputs.job != 'check'
+        if: always() && inputs.job != 'check'
         run: |
           git config user.name github-actions
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com

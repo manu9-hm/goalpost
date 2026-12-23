@@ -53,6 +53,22 @@ def check_sql(sql: str) -> str:
     return tree.sql(dialect="postgres", comments=False)
 
 
+def reads_a_table(sql: str) -> bool:
+    tree = sqlglot.parse_one(sql, read="postgres")
+    return any(table.name.lower() in TABLES for table in tree.find_all(exp.Table))
+
+
+def literals(sql: str) -> set[float]:
+    """Numbers typed into the query."""
+    found = set()
+    for literal in sqlglot.parse_one(sql, read="postgres").find_all(exp.Literal):
+        try:
+            found.add(float(literal.this))
+        except ValueError:
+            continue
+    return found
+
+
 def check_function(function: exp.Expression) -> None:
     if isinstance(function, exp.Anonymous) and function.name.lower() not in EXTRA_FUNCTIONS:
         raise Refused(f"function {function.name} is not allowed")
