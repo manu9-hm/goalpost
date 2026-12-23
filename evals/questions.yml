@@ -1,0 +1,70 @@
+# Business questions with a checked answer. `trap` is a mistake that is easy to make on this data;
+# the tests make sure the grader marks every trap wrong.
+- ask: How many customers may we contact today?
+  gold: select count(*) from eligibility where eligible
+  trap: select count(*) from eligibility where has_no_card
+- ask: How many accounts already have a credit card?
+  gold: select count(*) from cards
+  trap: select count(distinct account_id) from transactions where method = 'card withdrawal'
+- ask: What share of all accounts has a credit card? Give a percentage with one decimal.
+  gold: select round(100.0 * (select count(*) from cards) / (select count(*) from accounts), 1)
+  trap: select 100 * (select count(*) from cards) / (select count(*) from accounts)
+- ask: What is the total of all current account balances, in whole crowns?
+  gold: >-
+    select round(sum(closing_balance)) from
+    (select distinct on (account_id) closing_balance from daily_balances order by account_id, day desc) b
+  trap: select round(sum(closing_balance)) from daily_balances
+- ask: How many accounts are overdrawn right now?
+  gold: >-
+    select count(*) from (select distinct on (account_id) closing_balance from daily_balances
+    order by account_id, day desc) b where closing_balance < 0
+  trap: select count(distinct account_id) from daily_balances where closing_balance < 0
+- ask: How many accounts were overdrawn on at least one day in the first half of 1998?
+  gold: >-
+    select count(distinct account_id) from daily_balances
+    where closing_balance < 0 and day >= '1998-01-01'
+  trap: select count(*) from daily_balances where closing_balance < 0 and day >= '1998-01-01'
+- ask: How much more money came in than went out across all accounts in June 1998, in whole crowns?
+  gold: >-
+    select round(sum(case direction when 'in' then amount else -amount end)) from transactions
+    where booked_on >= '1998-06-01' and booked_on < '1998-07-01'
+  trap: select round(sum(amount)) from transactions where booked_on >= '1998-06-01'
+- ask: How many cards of each type have been issued? Return type and count.
+  gold: select card_type, count(*) from cards group by 1
+  trap: select card_type, count(*) from cards join transactions using (account_id) group by 1
+- ask: Which region has the most accounts, and how many? Return region and count.
+  gold: select region, count(*) from accounts group by 1 order by 2 desc limit 1
+  trap: select district_name, count(*) from accounts group by 1 order by 2 desc limit 1
+- ask: How many customers with a loan do not have a card?
+  gold: select count(*) from loans where account_id not in (select account_id from cards)
+  trap: select count(*) from accounts where account_id not in (select account_id from cards)
+- ask: What is the average amount of loans granted in 1997, in whole crowns?
+  gold: >-
+    select round(avg(amount)) from loans
+    where granted_on >= '1997-01-01' and granted_on < '1998-01-01'
+  trap: select round(avg(monthly_payment)) from loans where extract(year from granted_on) = 1997
+- ask: How many accounts paid penalty interest in the last 12 months?
+  gold: >-
+    select count(distinct account_id) from transactions
+    where purpose = 'penalty interest' and booked_on >= '1997-07-01'
+  trap: select count(*) from transactions where purpose = 'penalty interest' and booked_on >= '1997-07-01'
+- ask: How many new cards were issued in each quarter of 1997? Return quarter number and count.
+  gold: >-
+    select extract(quarter from issued_on)::int, count(*) from cards
+    where issued_on >= '1997-01-01' and issued_on < '1998-01-01' group by 1
+  trap: select extract(quarter from issued_on)::int, count(*) from cards group by 1
+- ask: How many customers may not be contacted only because of their record (every other rule is met)?
+  gold: >-
+    select count(*) from eligibility
+    where has_no_card and age_ok and open_long_enough and not clean_record
+  trap: select count(*) from eligibility where not clean_record
+- ask: What is the median age of card holders?
+  gold: >-
+    select percentile_cont(0.5) within group (order by owner_age)
+    from accounts join cards using (account_id)
+  trap: select percentile_cont(0.5) within group (order by owner_age) from accounts
+- ask: How many accounts have never had a cash withdrawal?
+  gold: >-
+    select count(*) from accounts a where not exists
+    (select 1 from transactions t where t.account_id = a.account_id and t.method = 'cash withdrawal')
+  trap: select count(distinct account_id) from transactions where method <> 'cash withdrawal'
