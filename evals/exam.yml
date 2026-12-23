@@ -1,0 +1,79 @@
+# Kept back while the prompts and descriptions were written. Run it last, and do not tune on it.
+- ask: How many accounts were opened in 1996?
+  gold: select count(*) from accounts where opened_on >= '1996-01-01' and opened_on < '1997-01-01'
+- ask: How many accounts have a second user?
+  gold: select count(*) from accounts where has_second_user
+- ask: How many gold cards have been issued?
+  gold: select count(*) from cards where card_type = 'gold'
+- ask: How many accounts get a statement every week?
+  gold: select count(*) from accounts where statement_frequency = 'weekly'
+- ask: What was the total amount of cash withdrawn in May 1998, in whole crowns? Do not count card withdrawals.
+  gold: >-
+    select round(sum(amount)) from transactions
+    where method = 'cash withdrawal' and booked_on >= '1998-05-01' and booked_on < '1998-06-01'
+- ask: How many different accounts used a card to withdraw money in the first half of 1998?
+  gold: >-
+    select count(distinct account_id) from transactions
+    where method = 'card withdrawal' and booked_on >= '1998-01-01'
+- ask: What is the average age of customers we may contact, to one decimal?
+  gold: >-
+    select round(avg(owner_age), 1) from accounts join eligibility using (account_id) where eligible
+- ask: How many customers may we contact in each region? Return region and count.
+  gold: >-
+    select region, count(*) from accounts join eligibility using (account_id) where eligible group by 1
+- ask: What is the largest loan amount granted so far, in crowns?
+  gold: select max(amount) from loans
+- ask: How many loans run for 60 months?
+  gold: select count(*) from loans where duration_months = 60
+- ask: How many accounts have both a loan and a card?
+  gold: select count(*) from loans join cards using (account_id)
+- ask: How many accounts received a pension payment in June 1998?
+  gold: >-
+    select count(distinct account_id) from transactions
+    where purpose = 'pension' and booked_on >= '1998-06-01' and booked_on < '1998-07-01'
+- ask: How many accounts have a current balance above 100,000 crowns?
+  gold: >-
+    select count(*) from (select distinct on (account_id) closing_balance from daily_balances
+    order by account_id, day desc) b where closing_balance > 100000
+- ask: What is the median current balance of accounts that have a card, in whole crowns?
+  gold: >-
+    select round(percentile_cont(0.5) within group (order by closing_balance)) from
+    (select distinct on (account_id) account_id, closing_balance from daily_balances
+    order by account_id, day desc) b join cards using (account_id)
+- ask: How much interest did the bank pay to customers in 1997, in whole crowns?
+  gold: >-
+    select round(sum(amount)) from transactions where purpose = 'interest earned'
+    and booked_on >= '1997-01-01' and booked_on < '1998-01-01'
+- ask: Which three districts have the most cards? Return district name and number of cards.
+  gold: >-
+    select district_name, count(*) from accounts join cards using (account_id)
+    group by 1 order by 2 desc limit 3
+- ask: How many customers may not be contacted because they are too young or too old?
+  gold: select count(*) from eligibility where not age_ok
+- ask: How many accounts opened within the last 12 months already have a card?
+  gold: >-
+    select count(*) from accounts join cards using (account_id) where opened_on >= '1997-07-01'
+- ask: On average, how many months after opening the account was the card issued? Use days divided by 30.44, to one decimal.
+  gold: >-
+    select round((avg(issued_on - opened_on) / 30.44)::numeric, 1)
+    from accounts join cards using (account_id)
+- ask: How many accounts had no transaction at all in June 1998?
+  gold: >-
+    select count(*) from accounts a where not exists (select 1 from transactions t
+    where t.account_id = a.account_id and t.booked_on >= '1998-06-01')
+- ask: What percentage of loan customers have ever been overdrawn, to one decimal?
+  gold: >-
+    select round(100.0 * count(*) filter (where account_id in
+    (select account_id from daily_balances where closing_balance < 0)) / count(*), 1) from loans
+- ask: What was the balance of account 1 at the end of 31 December 1997, in crowns?
+  gold: >-
+    select closing_balance from daily_balances where account_id = 1 and day <= '1997-12-31'
+    order by day desc limit 1
+- ask: How many transactions of each payment purpose were there in June 1998, leaving out those with no recorded purpose? Return purpose and count.
+  gold: >-
+    select purpose, count(*) from transactions
+    where purpose is not null and booked_on >= '1998-06-01' group by 1
+- ask: Among the 100 customers with the highest card score, how many have a loan?
+  gold: >-
+    select count(*) from (select account_id from card_scores order by score desc, account_id limit 100) t
+    join loans using (account_id)

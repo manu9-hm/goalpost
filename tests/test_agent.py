@@ -87,11 +87,33 @@ def test_grader_accepts_the_answer_and_rejects_the_trap(toolbox, question):
     assert not evals.correct(toolbox, question["trap"], question["gold"])
 
 
-def test_eval_scores_a_right_and_a_wrong_answer(toolbox, monkeypatch):
-    pair = evals.questions()[:2]
-    monkeypatch.setattr(evals, "questions", lambda: pair)
-    model = scripted([use("answer", sql=pair[0]["gold"]), use("answer", sql=pair[1]["trap"])])
-    assert [s["right"] for s in evals.evaluate(toolbox, model)] == [True, False]
+def test_eval_tells_right_wrong_and_no_service_apart(goal, toolbox, monkeypatch):
+    three = evals.questions()[:3]
+    monkeypatch.setattr(evals, "questions", lambda part: three)
+    replies = [use("answer", sql=three[0]["gold"]), use("answer", sql=three[1]["trap"]), 401]
+    scores = evals.evaluate(goal, scripted(replies), "practice", show=lambda _: None)
+    assert [s["verdict"] for s in scores] == ["right", "wrong", "no service"]
+
+
+def test_names_only_hides_every_description(goal, toolbox):
+    text = json.dumps(evals.NamesOnly(goal).call("describe_data", {}))
+    assert "closing_balance" in text and "Below zero" not in text and "'gold'" not in text
+
+
+def test_exam_answers_are_not_empty_and_not_in_practice(toolbox):
+    exam = evals.questions("exam")
+    assert not {q["ask"] for q in exam} & {q["ask"] for q in evals.questions()}
+    for question in exam:
+        assert evals.result_of(toolbox, question["gold"]), question["ask"]
+
+
+def test_asking_ends_with_the_answer_and_is_logged(toolbox):
+    heard = []
+    toolbox.listen = heard.append
+    bad = use("answer", sql="select * from marts.fct_card")
+    answer = agent.ask(toolbox, scripted([bad, use("answer", sql="select 1 as one")]), "One?")
+    assert (answer["columns"], answer["rows"]) == (["one"], [[1]])
+    assert [(e["tool"], e["outcome"]) for e in heard] == [("answer", "refused"), ("answer", "ok")]
 
 
 def test_mcp_offers_the_tools_but_not_approval(toolbox):

@@ -47,7 +47,15 @@ def main() -> None:
     commands.add_parser("measure", help="compare contacts with the holdout").add_argument(
         "id", type=int
     )
-    commands.add_parser("eval", help="score the language model on business questions")
+    ask = commands.add_parser("ask", help="ask a question about the bank's data")
+    ask.add_argument("question")
+    test = commands.add_parser("eval", help="score the language model on business questions")
+    test.add_argument("--part", choices=("practice", "exam"), default="practice")
+    test.add_argument("--shard", default="1/1", help="2/4 runs the second of four parts")
+    test.add_argument("--names-only", action="store_true", help="leave out the descriptions")
+    web = commands.add_parser("web", help="open the web app on this computer")
+    web.add_argument("--host", default="127.0.0.1")
+    web.add_argument("--port", type=int, default=8000)
     commands.add_parser("report", help="write out/report.html")
     commands.add_parser("mcp", help="offer the tools to an MCP client")
     args = parser.parse_args()
@@ -67,6 +75,13 @@ def backtest_all(goal) -> dict:
     OUT.mkdir(exist_ok=True)
     (OUT / "backtest.json").write_text(json.dumps(result, indent=1))
     return result
+
+
+def need_model() -> agent.Model:
+    model = agent.Model.from_env()
+    if not model:
+        sys.exit("No model is set up. Set LLM_BASE_URL and LLM_MODEL.")
+    return model
 
 
 def dispatch(args, goal) -> None:
@@ -90,17 +105,25 @@ def dispatch(args, goal) -> None:
             print(f"{len(done['contacts'])} to contact, {done['holdout']} left alone: {path}")
     elif args.command == "measure":
         print(json.dumps(measure.measure(goal, args.id), indent=1))
+    elif args.command == "ask":
+        answer = agent.ask(Toolbox(goal), need_model(), args.question)
+        if not answer:
+            sys.exit("The model did not reach an answer.")
+        print(answer["sql"], *answer["rows"], sep="\n")
     elif args.command == "eval":
-        model = agent.Model.from_env()
-        if not model:
-            sys.exit("Set LLM_BASE_URL and LLM_MODEL first.")
-        scores = evals.evaluate(Toolbox(goal), model)
-        for score in scores:
-            print("right" if score["right"] else "WRONG", "|", score["ask"])
-        print(f"{sum(s['right'] for s in scores)} of {len(scores)} right, {model.tokens:,} tokens")
+        model = need_model()
+        shard = tuple(int(n) for n in args.shard.split("/"))
+        scores = evals.evaluate(goal, model, args.part, not args.names_only, shard)
+        name = f"{args.part}{'-names-only' if args.names_only else ''}"
+        right = sum(s["verdict"] == "right" for s in scores)
+        print(f"{model.name}, {name}: {right} of {len(scores)} right, {model.tokens:,} tokens")
+        saved = {"model": model.name, "test": name, "right": right, "scores": scores}
         OUT.mkdir(exist_ok=True)
-        saved = {"model": model.name, "scores": scores}
-        (OUT / "eval.json").write_text(json.dumps(saved, indent=1))
+        (OUT / f"eval-{name}.json").write_text(json.dumps(saved, indent=1))
+    elif args.command == "web":
+        from .web import serve
+
+        serve(goal, args.host, args.port)
     elif args.command == "report":
         print(report.write(goal))
     elif args.command == "mcp":

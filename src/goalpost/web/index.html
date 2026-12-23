@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goalpost</title>
+<style>
+/* A bank's approval desk: ruled paper, one ink, and a stamp for every decision. */
+:root{--paper:#eaf0ec;--sheet:#fbfdfb;--rule:#c3d1c8;--ink:#16302a;--soft:#536a61;
+--bank:#0b5d4a;--stop:#b0252b;--serif:Charter,"Bitstream Charter","Sitka Text",Cambria,serif}
+@media(prefers-color-scheme:dark){:root{--paper:#10201b;--sheet:#172a24;--rule:#33493f;
+--ink:#e3eee8;--soft:#9db3a9;--bank:#6fd0b1;--stop:#ff8f8a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1,h2,h3{font-family:var(--serif);line-height:1.2;margin:0;font-weight:700}
+h1{font-size:34px;letter-spacing:-.01em;max-width:18em}
+h2{font-size:22px}h3{font-size:18px}
+p{margin:0}.soft{color:var(--soft)}
+.page{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1160px;margin:auto}
+aside{padding:36px 28px 36px 20px;border-right:1px solid var(--rule)}
+main{padding:36px 20px 80px 36px}
+aside dl{margin:14px 0 0}aside dt{color:var(--soft);font-size:14px}
+aside dd{margin:0;padding:0 0 9px;margin-bottom:9px;border-bottom:1px solid var(--rule)}
+section{margin-top:40px}
+form.ask{display:flex;gap:8px;margin-top:22px}
+input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--sheet);
+border:1px solid var(--soft);border-radius:3px;padding:10px 12px}
+button{font:inherit;font-weight:600;border-radius:3px;padding:10px 16px;cursor:pointer;
+border:1px solid var(--bank);background:var(--bank);color:var(--sheet)}
+button.quiet{background:none;color:var(--bank)}button.no{border-color:var(--stop);color:var(--stop);background:none}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--bank) 45%,transparent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.row input{flex:0 1 200px}
+a{color:var(--bank)}
+/* The run, written line by line like a ledger. */
+#log{list-style:none;margin:14px 0 0;padding:0;background:var(--sheet);border-top:2px solid var(--ink)}
+#log>li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding:11px 14px 11px 0;
+border-bottom:1px solid var(--rule)}
+#log .no{color:var(--soft);text-align:right;font-variant-numeric:tabular-nums}
+#log pre,.segment pre{font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;
+overflow-wrap:anywhere;margin:6px 0 0;color:var(--soft)}
+#log .bad pre{text-decoration:line-through}
+.why{color:var(--stop);margin-top:4px}
+.stamp{align-self:start;font-family:var(--serif);font-weight:700;font-size:14px;line-height:1;
+border:2px solid;border-radius:3px;padding:5px 8px;transform:rotate(-3deg);white-space:nowrap}
+.stamp.ok{color:var(--bank)}.stamp.stop{color:var(--stop)}.stamp.wait{color:var(--soft);transform:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px;margin-top:8px;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:4px 22px 4px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:500;color:var(--soft)}
+#answer{margin-top:18px}#answer .big{font:700 44px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+#answer:empty{display:none}
+article{background:var(--sheet);border-top:2px solid var(--ink);padding:18px 18px 20px;margin-top:16px}
+article header{display:flex;justify-content:space-between;gap:16px}
+article p{margin-top:8px;max-width:66ch}
+details{margin-top:10px}summary{cursor:pointer;color:var(--bank)}
+#error{color:var(--stop);margin-top:12px}
+@media(max-width:800px){.page{display:block}aside{border-right:0;border-bottom:1px solid var(--rule);
+padding:24px 16px}main{padding:28px 16px 60px}h1{font-size:28px}form.ask{flex-wrap:wrap}
+form.ask input{flex-basis:100%}}
+</style>
+<div class="page">
+<aside>
+  <h2>Goalpost</h2>
+  <dl id="limits"></dl>
+  <p class="soft" id="model"></p>
+</aside>
+<main>
+  <h1 id="goal">Loading the goal…</h1>
+  <form class="ask" id="ask">
+    <input id="question" aria-label="Question about the bank's data" maxlength="500"
+      placeholder="How many accounts are overdrawn right now?" required minlength="3">
+    <button>Ask</button>
+  </form>
+  <div class="row">
+    <button class="quiet" id="propose" type="button">Let the agent propose a campaign</button>
+    <button class="quiet" id="plan" type="button">Propose with the fixed plan</button>
+  </div>
+  <p id="error" role="alert"></p>
+  <section id="work" hidden>
+    <h2 id="title"></h2>
+    <div id="answer" aria-live="polite"></div>
+    <ol id="log"></ol>
+  </section>
+  <section>
+    <h2>Campaigns</h2>
+    <div id="campaigns"></div>
+  </section>
+  <section id="proof" hidden>
+    <h2>Evidence</h2>
+    <p><a href="/report" target="_blank">Open the report for the business team</a>. It checks the
+      ranking against what customers really did.</p>
+  </section>
+</main>
+</div>
+<script>
+const $ = id => document.getElementById(id)
+const make = (tag, text, cls) => {
+  const e = document.createElement(tag)
+  if (text != null) e.textContent = text   // never innerHTML: text here can come from a model
+  if (cls) e.className = cls
+  return e
+}
+const number = v => typeof v === 'number' ? v.toLocaleString('en-IN', {maximumFractionDigits: 4}) : v ?? 'none'
+const points = v => (v * 100 >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1)
+let state, working = false
+
+function table(columns, rows) {
+  const box = make('div', null, 'scroll'), t = make('table'), head = make('tr')
+  columns.forEach(c => head.append(make('th', c.replaceAll('_', ' '))))
+  t.append(head)
+  rows.forEach(r => {
+    const line = make('tr')
+    r.forEach(v => line.append(make('td', String(number(v)))))
+    t.append(line)
+  })
+  box.append(t)
+  return box
+}
+
+async function refresh() {
+  const reply = await fetch('/api/state')
+  if (!reply.ok) throw new Error('The server did not answer. Has "goalpost build" been run?')
+  state = await reply.json()
+  const g = state.goal, l = state.limits
+  $('goal').textContent = `Goal: ${g.goal[0].toLowerCase()}${g.goal.slice(1)}`
+  $('limits').replaceChildren(...[
+    ['Today, for the agent', new Date(g.today).toLocaleDateString('en-IN', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'})],
+    ['Contacts per campaign', `${g.limits.max_contacts} at most`],
+    ['Left alone, to compare with', `${g.limits.min_holdout * 100}% at least`],
+    ['Who may be contacted', `Aged ${l.min_age} to ${l.max_age}, account open ${l.min_months_open} months, no card yet`],
+    ['Clean record', `Not overdrawn and no penalty interest for ${l.clean_days} days`],
+    ['Who decides', 'A person approves every campaign'],
+  ].flatMap(([a, b]) => [make('dt', a), make('dd', b)]))
+  $('model').textContent = state.model ? `Language model: ${state.model}`
+    : 'No language model is set up, so only the fixed plan can run. The README shows how to add one.'
+  $('proof').hidden = !state.report
+  buttons()
+  $('campaigns').replaceChildren(...(state.campaigns.length ? state.campaigns.map(card)
+    : [make('p', 'Nothing has been proposed yet. Let the agent propose a campaign to see it here.', 'soft')]))
+}
+
+function buttons() {
+  $('question').disabled = $('ask').querySelector('button').disabled = $('propose').disabled =
+    working || !state?.model
+  $('plan').disabled = working || !state
+}
+
+function card(c) {
+  const box = make('article'), head = make('header')
+  const kind = {waiting: 'wait', approved: 'ok', rejected: 'stop'}[c.status]
+  const label = {waiting: 'Waiting', approved: 'Approved', rejected: 'Rejected'}[c.status]
+  head.append(make('h3', `${c.id}. ${c.name}`), make('span', label, `stamp ${kind}`))
+  box.append(head, make('p', c.reason))
+  const by = c.decided_by ? ` ${label} by ${c.decided_by}.` : ''
+  box.append(make('p', `${number(c.customers)} customers, ${Math.round(c.holdout * 100)}% left alone.${by}`, 'soft'))
+  if (c.result) {
+    const r = c.result, clear = r.low > 0 || r.high < 0
+    box.append(make('p', `${clear ? 'Clear difference' : 'No clear difference'}: ${r.contact_cards} of ${r.contacts} contacts and ${r.holdout_cards} of ${r.holdout} left alone opened a card. The gap is ${points(r.gap)} points (95% interval ${points(r.low)} to ${points(r.high)}).`))
+    box.append(make('p', 'These are 1998 records and no offer was ever sent, so any gap here is chance.', 'soft'))
+    const link = make('a', 'Download the contact list'), p = make('p')
+    link.href = `/campaign-${c.id}.csv`
+    p.append(link); box.append(p)
+  }
+  const more = make('details', null, 'segment')
+  more.append(make('summary', 'How the list was chosen'), make('pre', c.segment_sql))
+  box.append(more)
+  if (c.status === 'waiting') {
+    const row = make('form', null, 'row'), name = make('input')
+    name.placeholder = 'Your name'; name.required = true; name.maxLength = 80
+    name.setAttribute('aria-label', `Your name, to decide on campaign ${c.id}`)
+    const yes = make('button', 'Approve'), no = make('button', 'Reject', 'no')
+    yes.value = 'yes'
+    row.onsubmit = async event => {
+      event.preventDefault()
+      yes.disabled = no.disabled = true
+      await attempt(async () => {
+        await post(`/api/campaign/${c.id}`, {by: name.value, approve: event.submitter.value === 'yes'})
+        await refresh()
+      })
+      yes.disabled = no.disabled = false
+    }
+    row.append(name, yes, no); box.append(row)
+  }
+  return box
+}
+
+async function post(url, body) {
+  const reply = await fetch(url, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)})
+  if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).error || 'The server did not answer.')
+  return reply
+}
+
+async function attempt(action) {
+  $('error').textContent = ''
+  try { await action() } catch (e) {
+    $('error').textContent = `${e.message[0].toUpperCase()}${e.message.slice(1)}`
+  }
+}
+
+const TITLES = {
+  get_goal: () => 'Read the goal and the limits',
+  describe_data: () => 'Read what the tables mean',
+  run_sql: e => e.outcome === 'ok' ? `Ran a query, ${number(e.result.row_count)}${e.result.cut_off ? '+' : ''} ${e.result.row_count === 1 ? 'row' : 'rows'} back` : 'Tried a query',
+  answer: e => e.outcome === 'ok' ? 'Gave its answer' : 'Tried to answer',
+  propose_campaign: e => e.outcome === 'ok' ? `Proposed a campaign for ${number(e.result.customers)} customers` : 'Tried to propose a campaign',
+}
+
+function line(e) {
+  const ok = e.outcome === 'ok', item = make('li', null, ok ? '' : 'bad'), middle = make('div')
+  middle.append(make('div', (TITLES[e.tool] || (() => `Asked for a tool that does not exist: ${e.tool}`))(e)))
+  const sql = e.arguments.sql || e.arguments.segment_sql
+  if (typeof sql === 'string') middle.append(make('pre', sql))
+  if (e.result.error) middle.append(make('div', e.result.error, 'why'))
+  if (ok && e.tool === 'run_sql' && e.result.rows.length) middle.append(table(e.result.columns, e.result.rows))
+  item.append(make('span', $('log').children.length + 1, 'no'), middle)
+  if (!ok) item.append(make('span', e.outcome === 'refused' ? 'Refused' : 'Failed', 'stamp stop'))
+  $('log').append(item)
+}
+
+async function run(kind, title, question) {
+  working = true; buttons()
+  $('work').hidden = false
+  $('title').textContent = title
+  $('log').replaceChildren()
+  $('answer').replaceChildren(make('p', 'Working…', 'soft'))
+  await attempt(async () => {
+    const reader = (await post('/api/run', {kind, question})).body.pipeThrough(new TextDecoderStream()).getReader()
+    let rest = '', done = false
+    for (;;) {
+      const part = await reader.read()
+      if (part.done) break
+      const lines = (rest + part.value).split('\n')
+      rest = lines.pop()
+      for (const text of lines) {
+        const e = JSON.parse(text)
+        if (e.type === 'call') line(e)
+        else { done = true; $('answer').replaceChildren(...finish(e)) }
+      }
+    }
+    if (!done) throw new Error('The connection was lost before the agent finished.')
+  })
+  if ($('error').textContent) $('answer').replaceChildren()
+  working = false
+  await attempt(refresh)
+  buttons()
+}
+
+function finish(e) {
+  if (e.type === 'answer') {
+    if (e.rows.length === 1 && e.rows[0].length === 1) return [make('div', String(number(e.rows[0][0])), 'big')]
+    return [e.rows.length ? table(e.columns, e.rows) : make('p', 'The query found no rows.')]
+  }
+  return [make('p', e.text, e.type === 'failed' ? 'why' : '')]
+}
+
+$('ask').onsubmit = e => { e.preventDefault(); run('ask', $('question').value, $('question').value) }
+$('propose').onclick = () => run('propose', 'The agent proposes a campaign')
+$('plan').onclick = () => run('plan', 'The fixed plan proposes a campaign')
+attempt(refresh)
+</script>
+</html>

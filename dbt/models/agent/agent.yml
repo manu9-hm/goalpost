@@ -10,6 +10,7 @@ models:
       - name: months_open
         description: Whole months between opening and the as_of date.
       - name: statement_frequency
+        description: "'monthly', 'weekly' or 'after each transaction'."
         data_tests: [{accepted_values: {arguments: {values: [monthly, weekly, after each transaction]}}}]
       - name: owner_age
         description: Age in whole years on the as_of date.

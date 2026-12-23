@@ -24,13 +24,14 @@ def plain(value):
 
 
 class Toolbox:
-    def __init__(self, goal: Goal, run_id: str | None = None):
+    def __init__(self, goal: Goal, run_id: str | None = None, listen=None):
         self.goal = goal
+        self.listen = listen or (lambda event: None)  # told about every call, as it happens
         self.run_id = run_id or uuid.uuid4().hex[:12]
 
     # Every call goes through here, so nothing can happen without a line in the audit log.
     def call(self, name: str, arguments: dict) -> dict:
-        known = {f["name"]: f["parameters"] for f in SPECS}
+        known = {f["name"]: f["parameters"] for f in [*SPECS, ANSWER]}
         outcome = "ok"
         try:
             if name not in known:
@@ -51,6 +52,7 @@ class Toolbox:
                 values (%s, %s, %s, %s, %s) returning id""",
                 [self.run_id, name, Jsonb(arguments), outcome, Jsonb(result)],
             ).fetchone()[0]
+        self.listen({"tool": name, "arguments": arguments, "outcome": outcome, "result": result})
         return {"id": query_id, **result}
 
     def get_goal(self) -> dict:
@@ -95,6 +97,9 @@ class Toolbox:
             "rows": [[plain(v) for v in row] for row in kept],
             "cut_off": len(rows) > len(kept),
         }
+
+    def answer(self, sql: str) -> dict:
+        return self.run_sql(sql)
 
     def propose_campaign(
         self, name: str, reason: str, segment_sql: str, holdout: float, evidence: list
@@ -146,6 +151,8 @@ SPECS = [
         evidence={"type": "array", "items": {"type": "integer"}, "description": "Query ids."},
     ),
 ]
+# Only used when a person asks a question. MCP clients do not need it: they can just reply.
+ANSWER = tool("answer", "Give the final query. Its result is shown to the person.", sql=TEXT)
 KINDS = {"string": str, "number": (int, float), "array": list}
 
 
