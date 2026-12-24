@@ -2,9 +2,11 @@
 
 Give an AI agent a business goal, not a task. Goalpost works towards one goal for a bank (**more customers with a credit card**) using the bank's real tables, inside limits the bank sets, with a person approving every campaign.
 
-**Stack:** Python, PostgreSQL, SQL, dbt, scikit-learn, LLM tool calling, MCP, Docker, GitHub Actions.
+**Stack:** Python, PostgreSQL, SQL, dbt, scikit-learn, LLM tool calling (Groq), MCP, Starlette, Docker, GitHub Actions.
 
-![The report for the bank's business team](docs/report.png)
+![The agent proposing a campaign in the web app, with every query it ran](docs/runs/app-campaign.png)
+
+*A real run with `openai/gpt-oss-120b`. Ask a question in plain words, watch each step, then approve or reject.*
 
 The data is real: 1,056,320 transactions on 4,500 accounts from a Czech bank, 1993 to 1998, anonymised and published for the [PKDD'99 challenge](https://sorry.vse.cz/~berka/challenge/pkdd1999/berka.htm).
 
@@ -19,6 +21,21 @@ I set "today" to 1 July 1998, ranked everyone the bank may contact, then checked
 | **Goalpost** | **114** |
 
 That is 2.8 times better than random (95% interval 2.5 to 3.2), and 22 more than the simple rule (interval 11 to 35). Past about 1,000 contacts the simple rule is just as good, so the model only earns its place on short lists.
+
+The [report for the business team](docs/report.png) shows the same result as a chart.
+
+## Can the agent be trusted?
+
+**`openai/gpt-oss-120b` answered 24 of 24 exam questions correctly.** Each is a business question in plain words, such as "What percentage of loan customers have ever been overdrawn?". The model writes its own SQL, and its result has to match a checked answer. I kept the exam aside while fixing the prompts on 16 other questions. [Every query it wrote is here](docs/runs/eval-exam.json).
+
+Running a real model also found problems that scripted tests had missed. Each is now fixed and tested:
+
+| What the model did | What Goalpost does about it |
+| --- | --- |
+| Said "Campaign stored" when every proposal had been refused | Reports what the database holds, never what the model claims |
+| Ran `SELECT 125 AS holdout`, then cited it as evidence for its own number | Evidence must read the bank's tables, and typed-in numbers do not count |
+| Found the right query, then replied in words without handing it in (7 of 16 practice questions) | Reminds the model, and counts only a query it can run |
+| Ran the same query again and again | Tells it so, and does not run it twice |
 
 ## What the raw data gets wrong
 
@@ -48,14 +65,15 @@ flowchart LR
 ## Run it
 
 ```bash
+cp .env.example .env                          # then add your own Groq key; optional
 docker compose run --build --rm app build     # download, build and test the tables
 docker compose run --rm app backtest          # the results above
-docker compose run --rm app run --plan        # propose a campaign without a language model
-docker compose run --rm app approve 1 --by "Your name"
-docker compose run --rm app report            # writes out/report.html
+docker compose --profile web up web           # open http://localhost:8000
 ```
 
-To let a language model decide, set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` for any service with OpenAI-style tool calling, then use `run` without `--plan`.
+Without a key, everything works except the parts that need a language model; a fixed plan proposes campaigns instead. Any service with OpenAI-style tool calling will do. The app has no user accounts, so it listens on your own computer only.
+
+The same steps work without the app: `ask "How many cards are gold?"`, `run`, `approve 1 --by "Your name"`, `measure 1` and `report`.
 
 <details>
 <summary>Without Docker (Python 3.11+ and PostgreSQL 16), tests and MCP</summary>
@@ -78,7 +96,7 @@ Database settings: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `A
 
 ## What this does not show
 
-- **No language model has been scored yet.** The model loop is tested against a scripted server. `goalpost eval` asks a real one 16 business questions with checked answers; each comes with an easy mistake that the grader must reject. The results above come from the ranking and the fixed plan.
+- **24 questions is a small exam.** One model took it once, and I wrote the questions, so read the score as "handles everyday questions", not "never wrong". Hard, vague or misleading questions are not in it. After writing the exam, but before any model saw it, I added one missing column description that one question relies on.
 - **Likely to open is not the same as persuaded by an offer.** The bank never ran this campaign. Only the holdout in a live one can show what the offer adds.
 - **A 500-contact campaign is a blunt test.** With 125 people left alone it would only notice a rise of about 13 points. A bank that expects less needs a larger list or a larger holdout.
 - **The scores run low.** They learn from earlier periods, and card sales were growing: 10.5% expected on the proposed list, 21.9% in fact. Trust the order, not the percentage.

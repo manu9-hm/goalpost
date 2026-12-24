@@ -55,7 +55,7 @@ def test_agent_learns_from_a_refusal(toolbox):
         ],
         seen,
     )
-    assert agent.run_model(toolbox, model).startswith("Campaign 1 (50 customers) is waiting")
+    assert agent.run_model(toolbox, model).startswith("Campaign 1 is waiting for approval: 40")
     assert "may not be contacted" in seen[2]["messages"][-1]["content"]
     assert '"status": "waiting"' in seen[3]["messages"][-1]["content"]
 

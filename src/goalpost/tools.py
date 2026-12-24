@@ -119,7 +119,13 @@ class Toolbox:
         campaign_id = campaign.store(
             self.run_id, name, reason, segment_sql, evidence, holdout, accounts
         )
-        return {"campaign": campaign_id, "customers": len(accounts), "status": "waiting"}
+        return {
+            "campaign": campaign_id,
+            "customers": len(accounts),
+            "contacts": len(accounts) - held,
+            "left_alone": held,
+            "status": "waiting",
+        }
 
 
 def tool(name: str, description: str, /, **properties) -> dict:

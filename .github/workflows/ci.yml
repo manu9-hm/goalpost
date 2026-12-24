@@ -27,3 +27,5 @@ jobs:
       - run: docker compose run --rm app run --plan
       - run: docker compose run --rm app approve 1 --by CI
       - run: docker compose run --rm app report
+      - run: docker compose --profile web up -d web
+      - run: curl -sSf --retry 10 --retry-delay 1 --retry-all-errors localhost:8000/api/state | jq -e '.campaigns[0].status == "approved"'

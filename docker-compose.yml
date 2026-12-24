@@ -7,10 +7,15 @@ services:
       test: pg_isready -U goalpost
       interval: 2s
       retries: 30
-  app:
+  app: &app
     build: .
-    environment: {DB_HOST: db, LLM_BASE_URL: , LLM_MODEL: , LLM_API_KEY: }
+    environment: {DB_HOST: db, LLM_BASE_URL: , LLM_MODEL: , LLM_API_KEY: , LLM_REASONING: }
     volumes: [data:/app/data, out:/app/out]
     depends_on: {db: {condition: service_healthy}}
     profiles: [cli]
+  web:
+    <<: *app
+    command: web --host 0.0.0.0
+    ports: ["127.0.0.1:8000:8000"]  # this computer only
+    profiles: [web]
 volumes: {db: , data: , out: }

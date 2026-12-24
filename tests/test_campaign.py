@@ -145,4 +145,4 @@ def test_everything_is_logged_and_cannot_be_changed(toolbox):
 
 
 def test_plan_makes_a_campaign_within_the_limits(toolbox):
-    assert "625 customers" in agent.run_plan(toolbox)
+    assert "500 customers to contact and 125 left alone" in agent.run_plan(toolbox)

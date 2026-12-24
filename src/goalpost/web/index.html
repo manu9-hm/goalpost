@@ -111,7 +111,7 @@ function table(columns, rows) {
   t.append(head)
   rows.forEach(r => {
     const line = make('tr')
-    r.forEach(v => line.append(make('td', String(number(v)))))
+    r.forEach((v, i) => line.append(make('td', String(/(^|_)id$/.test(columns[i]) ? v : number(v)))))
     t.append(line)
   })
   box.append(t)
@@ -153,7 +153,8 @@ function card(c) {
   head.append(make('h3', `${c.id}. ${c.name}`), make('span', label, `stamp ${kind}`))
   box.append(head, make('p', c.reason))
   const by = c.decided_by ? ` ${label} by ${c.decided_by}.` : ''
-  box.append(make('p', `${number(c.customers)} customers, ${Math.round(c.holdout * 100)}% left alone.${by}`, 'soft'))
+  const alone = Math.ceil(c.customers * c.holdout)
+  box.append(make('p', `${number(c.customers - alone)} to contact, ${number(alone)} left alone.${by}`, 'soft'))
   if (c.result) {
     const r = c.result, clear = r.low > 0 || r.high < 0
     box.append(make('p', `${clear ? 'Clear difference' : 'No clear difference'}: ${r.contact_cards} of ${r.contacts} contacts and ${r.holdout_cards} of ${r.holdout} left alone opened a card. The gap is ${points(r.gap)} points (95% interval ${points(r.low)} to ${points(r.high)}).`))

@@ -130,6 +130,13 @@ def converse(model, messages: list[dict], specs: list[dict], call, max_steps: in
     return None
 
 
+def waiting(made: dict) -> str:
+    return (
+        f"Campaign {made['campaign']} is waiting for approval: {made['contacts']} customers to "
+        f"contact and {made['left_alone']} left alone."
+    )
+
+
 def run_model(toolbox: Toolbox, model: Model) -> str:
     messages = [
         {"role": "system", "content": SYSTEM},
@@ -151,7 +158,7 @@ def run_model(toolbox: Toolbox, model: Model) -> str:
     if not stored:
         return "No campaign was stored. The agent stopped before one met every rule."
     last = stored[-1]
-    fact = f"Campaign {last['campaign']} ({last['customers']} customers) is waiting for approval."
+    fact = waiting(last)
     return f"{fact} {words}" if words else fact
 
 
@@ -226,6 +233,4 @@ def run_plan(toolbox: Toolbox) -> str:
     )
     if "error" in result:
         return f"Proposal refused: {result['error']}"
-    return (
-        f"Campaign {result['campaign']} ({result['customers']} customers) is waiting for approval."
-    )
+    return waiting(result)
